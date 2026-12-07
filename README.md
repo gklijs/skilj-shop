@@ -9,6 +9,12 @@ enforces what each role can see.
 
 ## Quickstart
 
+With Codex or Claude Code, start the agent at the repository root and
+ask it to run the demo. The
+[skilj-shop-run-demo](.agents/skills/skilj-shop-run-demo/SKILL.md) skill
+launches the server and runs the walkthrough below. See
+[Review the project skills](#review-the-project-skills).
+
 ### Launch the storefront
 
 Install Rust and Cargo 1.95 or newer and a browser. On Debian 12 or
@@ -57,19 +63,10 @@ paste the five complete `export` lines from startup. They set
 [skilj-tui](#operate-the-shop-with-skilj-tui).
 The tokens expire after eight hours. Paste fresh exports after each restart.
 
-Define this shell function to send a checked-in query to the endpoint
-with the selected bearer token. It uses `order-1001` unless you supply
-another order ID.
-
-```sh
-gql() {
-  jq -n --rawfile query "$2" --arg order "${3:-order-1001}" \
-    '{query: $query, variables: {order: $order}}' |
-    curl --silent --show-error "$GRAPHQL_URL" \
-      -H "Authorization: Bearer $1" -H 'Content-Type: application/json' \
-      --data-binary @- | jq
-}
-```
+Run the walkthrough's commands in that terminal. They use
+[scripts/gql.sh](scripts/gql.sh) to send a checked-in query to the endpoint
+with the selected bearer token. It takes the token, the query file, and
+an optional order ID, which defaults to `order-1001`.
 
 ### Fulfill order-1001 as the seller
 
@@ -77,7 +74,7 @@ Run the seller query. Its `data.projection` contains the order ID,
 product description, quantity, and shipping address. [Seller query](queries/seller.graphql)
 
 ```sh
-gql "$SELLER_TOKEN" queries/seller.graphql
+scripts/gql.sh "$SELLER_TOKEN" queries/seller.graphql
 ```
 
 ```json
@@ -100,7 +97,7 @@ The projection gives finance the customer email and the amount
 paid, `12995` cents (€129.95). [Finance query](queries/finance.graphql)
 
 ```sh
-gql "$FINANCE_TOKEN" queries/finance.graphql
+scripts/gql.sh "$FINANCE_TOKEN" queries/finance.graphql
 ```
 
 ```json
@@ -128,11 +125,11 @@ token. The keyboard and the desk mat are sold by `seller-a`, the dock by
 
 The receipt shows only the new order ID, such as `order-3f9a1c2e`, with
 the commands that read it back. The demo also prints the ID. Pass it to
-`gql` as the order to read. Use `OTHER_SELLER_TOKEN` for a dock:
+`scripts/gql.sh` as the order to read. Use `OTHER_SELLER_TOKEN` for a dock:
 
 ```sh
-gql "$SELLER_TOKEN" queries/seller.graphql order-3f9a1c2e
-gql "$FINANCE_TOKEN" queries/finance.graphql order-3f9a1c2e
+scripts/gql.sh "$SELLER_TOKEN" queries/seller.graphql order-3f9a1c2e
+scripts/gql.sh "$FINANCE_TOKEN" queries/finance.graphql order-3f9a1c2e
 ```
 
 Finance sees the discounted `pricePaidCents`, not the list price. The
@@ -148,8 +145,8 @@ Run each query with the other role's token. Look for
 and `Unknown type "shop_FulfillmentOrder"` in the second.
 
 ```sh
-gql "$SELLER_TOKEN" queries/finance.graphql
-gql "$FINANCE_TOKEN" queries/seller.graphql
+scripts/gql.sh "$SELLER_TOKEN" queries/finance.graphql
+scripts/gql.sh "$FINANCE_TOKEN" queries/seller.graphql
 ```
 
 Adding `email` or `pricePaidCents` to the seller query's
@@ -162,9 +159,9 @@ the other seller. The second returns that seller's fulfillment view,
 and the third returns finance's view of the same order.
 
 ```sh
-gql "$SELLER_TOKEN" queries/seller.graphql order-1002
-gql "$OTHER_SELLER_TOKEN" queries/seller.graphql order-1002
-gql "$FINANCE_TOKEN" queries/finance.graphql order-1002
+scripts/gql.sh "$SELLER_TOKEN" queries/seller.graphql order-1002
+scripts/gql.sh "$OTHER_SELLER_TOKEN" queries/seller.graphql order-1002
+scripts/gql.sh "$FINANCE_TOKEN" queries/finance.graphql order-1002
 ```
 
 ### Inspect the schema for each role
@@ -175,9 +172,9 @@ prints `shop_FinanceOrder`. Refresh your GraphQL client's schema when
 switching tokens. [Introspection query](queries/introspection.graphql)
 
 ```sh
-gql "$SELLER_TOKEN" queries/introspection.graphql |
+scripts/gql.sh "$SELLER_TOKEN" queries/introspection.graphql |
   jq -r '.data.__schema.types[].name | select(. == "shop_FulfillmentOrder" or . == "shop_FinanceOrder")'
-gql "$FINANCE_TOKEN" queries/introspection.graphql |
+scripts/gql.sh "$FINANCE_TOKEN" queries/introspection.graphql |
   jq -r '.data.__schema.types[].name | select(. == "shop_FulfillmentOrder" or . == "shop_FinanceOrder")'
 ```
 
@@ -364,10 +361,10 @@ reads. Each response should return the requested `data.projection.orderId`
 and the fields for that role.
 
 ```sh
-gql "$SELLER_TOKEN" queries/seller.graphql order-1001
-gql "$FINANCE_TOKEN" queries/finance.graphql order-1001
-gql "$OTHER_SELLER_TOKEN" queries/seller.graphql order-1002
-gql "$FINANCE_TOKEN" queries/finance.graphql order-1002
+scripts/gql.sh "$SELLER_TOKEN" queries/seller.graphql order-1001
+scripts/gql.sh "$FINANCE_TOKEN" queries/finance.graphql order-1001
+scripts/gql.sh "$OTHER_SELLER_TOKEN" queries/seller.graphql order-1002
+scripts/gql.sh "$FINANCE_TOKEN" queries/finance.graphql order-1002
 ```
 
 After shutdown, `git status --short` should show no generated demo files.
@@ -392,9 +389,11 @@ seeded purchases under their authorized roles after an app restart.
 | [src/storefront.rs](src/storefront.rs) and [storefront/](storefront/) | Public routes, checkout receipt, HTML, CSS, and product images |
 | [src/checkout.rs](src/checkout.rs) | Checkout catalog, fictional customer profiles, and discounts |
 | [queries/](queries/) | Seller, finance, and schema introspection operations |
+| [scripts/gql.sh](scripts/gql.sh) | Sends a checked-in query with a demo token |
 | [tests/orders.rs](tests/orders.rs) | Order validation tests |
 | [tests/access_control.rs](tests/access_control.rs) | PostgreSQL-backed access-control and storefront checks |
 | [AGENTS.md](AGENTS.md) | Contributor guidance |
+| [.agents/skills/](.agents/skills/) | Project skills for coding agents |
 
 Install `rustfmt` and `clippy` with `rustup component add rustfmt clippy`
 if needed. Run these commands from the repository root.
@@ -418,16 +417,20 @@ cargo test --locked --test access_control
 
 ### Review the project skills
 
-Start Codex at the repository root to discover the skills under `.agents/skills`.
-They are included in the checkout and need no personal skill installation.
+Start Codex or Claude Code at the repository root to discover the skills
+under `.agents/skills`. Claude Code finds them through the `.claude/skills`
+symlink. They are included in the checkout and need no personal skill
+installation. On Windows, enable Git symlinks before cloning for
+Claude Code to find them.
 
 | Task | Skill |
 | --- | --- |
+| Launch the demo and walk through the role checks | [skilj-shop-run-demo](.agents/skills/skilj-shop-run-demo/SKILL.md) |
 | Edit the public catalog or add a product image | [skilj-shop-storefront](.agents/skills/skilj-shop-storefront/SKILL.md) |
 | Change what a seller or finance can read | [skilj-shop-projections](.agents/skills/skilj-shop-projections/SKILL.md) |
 
 Skilj 0.4.0 ships six maintained guides inside the published `skilj` crate.
-The storefront skill is original to this demo. The projection skill adapts
+The run-demo and storefront skills are original to this demo. The projection skill adapts
 the upstream guide's projection mechanics to the shop's manual registration,
 role grants, and regression tests. The upstream crate is dual-licensed under
 MIT or Apache-2.0. The adapted material is redistributed under MIT with its
@@ -439,5 +442,5 @@ crate. `cargo metadata --locked --format-version 1` reports that package's
 then check the local instructions against the new projection API,
 registration behavior, and access-control contracts. Update the provenance
 and license notice if the bundled source changes. Check skill discovery in
-a fresh Codex session and rerun the catalog and role checks described in
-the skills.
+fresh Codex and Claude Code sessions and rerun the catalog and role checks
+described in the skills.

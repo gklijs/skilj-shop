@@ -1,7 +1,10 @@
 use std::{path::PathBuf, process::ExitCode};
 
 use skilj::local::{LocalConfig, LocalPostgres};
-use skilj_shop::{demo::Demo, Error};
+use skilj_shop::{
+    demo::{inspector_command, Demo},
+    Error,
+};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -51,6 +54,19 @@ async fn run() -> Result<(), Error> {
     println!("export FINANCE_TOKEN='{}'", demo.finance.token);
     println!("export OPERATOR_TOKEN='{}'", demo.operator.token);
     println!("Demo tokens expire after 8 hours. Copy the new tokens after each restart.");
+    match &local {
+        Some(postgres) => {
+            let password_file = skilj::local::password_file(postgres.data_dir());
+            let password_file = std::fs::canonicalize(&password_file).unwrap_or(password_file);
+            println!("Browse the database with skilj-inspector while the demo runs. The port changes on each restart unless SKILJ_LOCAL_PORT is set.");
+            println!("The command reads the superuser password from its file. Keep the URL out of exports and tracked files.");
+            println!(
+                "{}",
+                inspector_command(postgres.display_url(), &password_file)
+            );
+        }
+        None => println!("For skilj-inspector, pass the DATABASE_URL that started the demo."),
+    }
     let result = axum::serve(listener, demo.router.clone())
         .with_graceful_shutdown(shutdown_signal())
         .await;

@@ -307,3 +307,40 @@ impl LocalKeys {
         )?)
     }
 }
+
+/// A shell command that starts `skilj-inspector` against the embedded
+/// database. `display_url` is the URL with its password masked as `***`;
+/// the command reads the password from `password_file` when it runs, so
+/// the startup output never contains it.
+pub fn inspector_command(display_url: &str, password_file: &Path) -> String {
+    let quoted = password_file.display().to_string().replace('\'', r"'\''");
+    let url = display_url.replacen("***", &format!("$(cat '{quoted}')"), 1);
+    format!(r#"DATABASE_URL="{url}" skilj-inspector"#)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inspector_command_reads_the_password_from_its_file() {
+        assert_eq!(
+            inspector_command(
+                "postgres://postgres:***@127.0.0.1:55433/skilj",
+                Path::new("/home/demo/skilj-shop/.demo/postgres.pgpass"),
+            ),
+            r#"DATABASE_URL="postgres://postgres:$(cat '/home/demo/skilj-shop/.demo/postgres.pgpass')@127.0.0.1:55433/skilj" skilj-inspector"#
+        );
+    }
+
+    #[test]
+    fn inspector_command_quotes_the_password_file_path() {
+        assert_eq!(
+            inspector_command(
+                "postgres://postgres:***@127.0.0.1:55433/skilj",
+                Path::new("/tmp/it's here/data.pgpass"),
+            ),
+            r#"DATABASE_URL="postgres://postgres:$(cat '/tmp/it'\''s here/data.pgpass')@127.0.0.1:55433/skilj" skilj-inspector"#
+        );
+    }
+}

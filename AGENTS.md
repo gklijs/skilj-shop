@@ -10,7 +10,8 @@
 - `src/storefront.rs` serves the public routes and assets from `storefront/`
   and the demo checkout, which places orders as the demo operator using the
   catalog and fictional profiles in `src/checkout.rs`.
-  `queries/` contains seller, finance, and introspection examples.
+  `queries/` contains seller, finance, and introspection examples, and
+  `scripts/gql.sh` sends them with a demo token.
 
 ## Domain Boundaries
 
@@ -23,9 +24,11 @@ See [How access is enforced](README.md#how-access-is-enforced).
 
 ## Project Skills
 
-Codex discovers these skills from the checkout. Read the linked skill for
-the relevant task.
+Codex discovers these skills from `.agents/skills`, and Claude Code through
+the `.claude/skills` symlink. Read the linked skill for the relevant task.
 
+- [skilj-shop-run-demo](.agents/skills/skilj-shop-run-demo/SKILL.md) for
+  launching the demo, the GraphQL walkthrough, and startup troubleshooting.
 - [skilj-shop-storefront](.agents/skills/skilj-shop-storefront/SKILL.md) for
   product cards, public list prices, and product assets.
 - [skilj-shop-projections](.agents/skills/skilj-shop-projections/SKILL.md) for

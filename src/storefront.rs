@@ -116,8 +116,8 @@ async fn place_order(
     }
 }
 
-/// Shows the order ID so it can be read back with the README's `gql`
-/// helper. The price paid, email and address stay out of the page.
+/// Shows the order ID so it can be read back with `scripts/gql.sh`.
+/// The price paid, email and address stay out of the page.
 fn receipt(order_id: &str, product: &Product, profile: &Profile, quantity: i32) -> String {
     let seller_token = if product.seller_id == "seller-a" {
         "SELLER_TOKEN"
@@ -131,9 +131,9 @@ fn receipt(order_id: &str, product: &Product, profile: &Profile, quantity: i32) 
         <p class="order-id">Order ID <code>{order_id}</code></p>
         <section>
             <h2>Read it back</h2>
-            <p>With the demo exports and the <code>gql</code> helper from the README, read the order as its seller and as finance:</p>
-            <pre><code>gql "${seller_token}" queries/seller.graphql {order_id}
-gql "$FINANCE_TOKEN" queries/finance.graphql {order_id}</code></pre>
+            <p>In a terminal with the demo exports, run these from the repository root to read the order as its seller and as finance:</p>
+            <pre><code>scripts/gql.sh "${seller_token}" queries/seller.graphql {order_id}
+scripts/gql.sh "$FINANCE_TOKEN" queries/finance.graphql {order_id}</code></pre>
         </section>"#,
             product = escape(product.name),
             customer = escape(profile.name),

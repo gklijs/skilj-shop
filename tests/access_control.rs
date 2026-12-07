@@ -454,7 +454,12 @@ async fn storefront_checkout_places_a_discounted_order_for_the_products_seller()
     for private in ["dave@example.test", "Fixture Lane 21", "16020", "€160.20"] {
         assert!(!receipt.contains(private), "the receipt leaked {private}");
     }
-    assert!(receipt.contains("OTHER_SELLER_TOKEN"));
+    for command in [
+        format!(r#"scripts/gql.sh "$OTHER_SELLER_TOKEN" queries/seller.graphql {order_id}"#),
+        format!(r#"scripts/gql.sh "$FINANCE_TOKEN" queries/finance.graphql {order_id}"#),
+    ] {
+        assert!(receipt.contains(&command), "the receipt lacks {command}");
+    }
     assert!(!receipt.contains("eyJ"), "the receipt leaked a JWT");
 
     let variables = json!({"order": order_id});
