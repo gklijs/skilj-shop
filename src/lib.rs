@@ -1,3 +1,4 @@
+pub mod checkout;
 pub mod demo;
 pub mod shop;
 mod storefront;

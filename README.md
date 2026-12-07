@@ -50,8 +50,11 @@ port and open the storefront URL printed by the server.
 ### Set the demo tokens
 
 Keep the server running. In a second terminal at the repository root,
-paste the four complete `export` lines from startup. They set
-`GRAPHQL_URL`, `SELLER_TOKEN`, `OTHER_SELLER_TOKEN`, and `FINANCE_TOKEN`.
+paste the five complete `export` lines from startup. They set
+`GRAPHQL_URL`, `SELLER_TOKEN`, `OTHER_SELLER_TOKEN`, `FINANCE_TOKEN`, and
+`OPERATOR_TOKEN`. The walkthrough uses the seller and finance tokens;
+`OPERATOR_TOKEN` is the demo operator's admin token for
+[skilj-tui](#operate-the-shop-with-skilj-tui).
 The tokens expire after eight hours. Paste fresh exports after each restart.
 
 Define this shell function to send a checked-in query to the endpoint
@@ -112,6 +115,29 @@ gql "$FINANCE_TOKEN" queries/finance.graphql
   }
 }
 ```
+
+### Place your own order in the browser
+
+Under the catalog, **Place a demo order** buys a product as one of three
+fictional customers: Carol pays the list price, Dave gets 10% off, and
+Erin has a €5 voucher. The server fills in the customer's email and
+address, the product's seller, and the price paid after the discount. It
+submits `PlaceOrder` as the demo operator, so the browser never holds a
+token. The keyboard and the desk mat are sold by `seller-a`, the dock by
+`seller-b`.
+
+The receipt shows only the new order ID, such as `order-3f9a1c2e`, with
+the commands that read it back. The demo also prints the ID. Pass it to
+`gql` as the order to read. Use `OTHER_SELLER_TOKEN` for a dock:
+
+```sh
+gql "$SELLER_TOKEN" queries/seller.graphql order-3f9a1c2e
+gql "$FINANCE_TOKEN" queries/finance.graphql order-3f9a1c2e
+```
+
+Finance sees the discounted `pricePaidCents`, not the list price. The
+other seller is denied, as for the seeded orders. Browser orders are
+stored in the demo database with the seeded ones and survive restarts.
 
 ## Try the access boundaries
 
@@ -187,6 +213,74 @@ Authentication validates RS256 JWTs against a loopback JWKS server. The
 demo seeds roles and prints tokens for local use. The seeded description
 and shipping address keep the customer's email and payment details out
 of the fulfillment view.
+
+## Browse with the skilj consoles
+
+skilj ships two terminal consoles. `skilj-tui` works through GraphQL as
+the demo operator. `skilj-inspector` reads PostgreSQL directly, without
+GraphQL, so it needs no token. Embedded PostgreSQL stops with the demo,
+so keep the demo running; a Docker database stays readable after the
+demo stops. Install the versions that match the
+demo's skilj pin:
+
+```sh
+cargo install --locked skilj-tui --version 0.4.0
+cargo install --locked skilj-inspector --version 0.4.0
+```
+
+### Operate the shop with skilj-tui
+
+Keep the server running. In the terminal with the demo exports, start
+the console as the demo operator:
+
+```sh
+skilj-tui --endpoint "$GRAPHQL_URL" --bounded-context shop --token "$OPERATOR_TOKEN"
+```
+
+The console has tabs for event types, command types, projections, and
+parked deliveries. Each panel title lists its keys, and Esc or Ctrl+C
+quits. Browse the `PlaceOrder` commands and the `OrderPlaced` events
+they emit. The operator is an admin without the `fulfillment` or
+`finance` capability, so the private fields on commands and events read
+as `null`, and the `FulfillmentOrder` and `FinanceOrder` projections are
+closed to it, as described in
+[How access is enforced](#how-access-is-enforced). Use the seller and
+finance tokens to read the projections.
+
+The command types tab can submit `PlaceOrder`, which writes a real order
+to the demo database. Use a new order ID; the consistency query rejects
+duplicates. Seller and finance tokens are read-only roles and cannot use
+the console's admin reads. The operator token expires with the others
+after eight hours.
+
+### Read the database with skilj-inspector
+
+The inspector needs the database URL instead of a token. The embedded
+PostgreSQL picks a free port on each start, so start the demo on a fixed
+port when you plan to use the inspector:
+
+```sh
+unset DATABASE_URL
+SKILJ_LOCAL_PORT=55433 cargo run --locked
+```
+
+From the repository root, pass the URL for that run only:
+
+```sh
+DATABASE_URL="postgres://postgres:$(cat .demo/postgres.pgpass)@127.0.0.1:55433/skilj" skilj-inspector
+```
+
+Pick the `shop` bounded context and press Enter to browse its types,
+events, and projection state. Press q or Esc to quit. With the
+[Docker PostgreSQL fallback](#docker-postgresql-fallback), use the same
+`DATABASE_URL` that started the demo. `skilj-inspector mcp` serves the
+same reads to an agent over MCP.
+
+The inspector bypasses the GraphQL roles and grants, and the URL holds
+the embedded cluster's superuser password. Keep it out of exports and
+tracked files. An exported `DATABASE_URL` also makes the next
+`cargo run` skip embedded PostgreSQL. Use the inspector only against
+local demo data.
 
 ## Database setup and troubleshooting
 
@@ -295,7 +389,8 @@ seeded purchases under their authorized roles after an app restart.
 | [src/main.rs](src/main.rs) and [src/lib.rs](src/lib.rs) | Server entry point and shop registration |
 | [src/demo.rs](src/demo.rs) | Demo identities, JWTs, and seeded purchases |
 | [src/shop.rs](src/shop.rs) | Order domain, projections, and access policies |
-| [src/storefront.rs](src/storefront.rs) and [storefront/](storefront/) | Public routes, HTML, CSS, and product images |
+| [src/storefront.rs](src/storefront.rs) and [storefront/](storefront/) | Public routes, checkout receipt, HTML, CSS, and product images |
+| [src/checkout.rs](src/checkout.rs) | Checkout catalog, fictional customer profiles, and discounts |
 | [queries/](queries/) | Seller, finance, and schema introspection operations |
 | [tests/orders.rs](tests/orders.rs) | Order validation tests |
 | [tests/access_control.rs](tests/access_control.rs) | PostgreSQL-backed access-control and storefront checks |

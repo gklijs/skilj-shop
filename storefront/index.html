@@ -53,6 +53,31 @@
                 </li>
             </ul>
         </section>
+
+        <section class="checkout" aria-labelledby="checkout-title">
+            <h2 id="checkout-title">Place a demo order</h2>
+            <p>Buy as one of the fictional customers. The server fills in the customer’s email and address, the seller, and the price paid after the customer’s discount.</p>
+            <form method="post" action="/checkout">
+                <label>Product
+                    <select name="product">
+                        <option value="keyboard">Mechanical Keyboard (€139.00)</option>
+                        <option value="dock">USB-C Dock (€89.00)</option>
+                        <option value="mat">Felt Desk Mat (€34.00)</option>
+                    </select>
+                </label>
+                <label>Customer
+                    <select name="profile">
+                        <option value="carol">Carol (no discount)</option>
+                        <option value="dave">Dave (10% off)</option>
+                        <option value="erin">Erin (€5 voucher)</option>
+                    </select>
+                </label>
+                <label>Quantity
+                    <input name="quantity" type="number" min="1" max="5" value="1" required>
+                </label>
+                <button type="submit">Place order</button>
+            </form>
+        </section>
     </main>
 </body>
 </html>

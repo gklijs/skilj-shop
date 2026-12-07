@@ -1,6 +1,6 @@
 //! Local talk setup, not a production identity provider. JWTs are genuinely
 //! signed and validated by skilj; roles/capabilities are stored in Postgres.
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 use axum::{body::Body, http::Request, routing::get, Json, Router};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
@@ -50,7 +50,7 @@ pub struct Demo {
 
 impl Demo {
     pub async fn start(database_url: &str, key_file: &Path) -> Result<Self, Error> {
-        let keys = LocalKeys::generate()?;
+        let keys = Arc::new(LocalKeys::generate()?);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let jwks_url = format!("http://{}/jwks.json", listener.local_addr()?);
         let jwks = keys.jwks.clone();
@@ -80,6 +80,7 @@ impl Demo {
         }
         let pool =
             db::connect_with(database_url, db::PgPoolOptions::new().max_connections(2)).await?;
+        let operator_subject = admin.external_subject().to_string();
         let operator = Identity {
             role: admin.role().clone(),
             token: keys.sign(admin.external_subject())?,
@@ -99,7 +100,13 @@ impl Demo {
         let finance = seed_identity(&pool, &keys, "Finance", None, shop::FINANCE).await?;
         admin.close().await;
 
-        let router = skilj.graphql_router().await?.merge(storefront::router());
+        let graphql_router = skilj.graphql_router().await?;
+        let checkout = Checkout {
+            graphql: graphql_router.clone(),
+            keys: keys.clone(),
+            operator_subject,
+        };
+        let router = graphql_router.merge(storefront::router(checkout));
         let demo = Self {
             skilj,
             router,
@@ -175,6 +182,48 @@ async fn seed_identity(
         token: keys.sign(&role.external_subject)?,
         role,
     })
+}
+
+pub(crate) enum Placement {
+    Accepted,
+    Rejected(String),
+}
+
+/// The storefront's trusted checkout: submits `PlaceOrder` as the demo
+/// operator, the only role allowed to write orders. The token is signed per
+/// order on the server and never reaches the browser.
+#[derive(Clone)]
+pub(crate) struct Checkout {
+    graphql: Router,
+    keys: Arc<LocalKeys>,
+    operator_subject: String,
+}
+
+impl Checkout {
+    pub(crate) async fn place(&self, order: &shop::OrderPayload) -> Result<Placement, Error> {
+        let token = self.keys.sign(&self.operator_subject)?;
+        let response = graphql(
+            &self.graphql,
+            Some(&token),
+            PLACE_ORDER,
+            json!({"payload": serde_json::to_string(order)?}),
+        )
+        .await?;
+        if let Some(errors) = response.get("errors") {
+            return Err(format!("PlaceOrder failed: {errors}").into());
+        }
+        let result = &response["data"]["submitCommand"];
+        Ok(if result["accepted"] == true {
+            Placement::Accepted
+        } else {
+            Placement::Rejected(
+                result["rejectionReason"]
+                    .as_str()
+                    .unwrap_or("rejected")
+                    .to_string(),
+            )
+        })
+    }
 }
 
 /// Send an actual HTTP request through the same router used by the server.

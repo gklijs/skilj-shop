@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use skilj::local::{LocalConfig, LocalPostgres};
 use skilj_core::{access_control::AccessLevel, db};
 use skilj_shop::{
+    checkout::{PRODUCTS, PROFILES},
     demo::{graphql, sample_orders, Demo, FINANCE_QUERY, PLACE_ORDER, SELLER_QUERY},
     Error,
 };
@@ -69,8 +70,21 @@ async fn assert_storefront_serves_catalog_without_private_data(demo: &Demo) -> R
                 r#"src="/assets/keyboard.webp""#,
                 r#"src="/assets/dock.webp""#,
                 r#"src="/assets/mat.webp""#,
+                r#"action="/checkout""#,
             ] {
                 assert!(body.contains(expected), "{path} is missing {expected}");
+            }
+            // The checkout charges the list prices the product cards show.
+            for product in &PRODUCTS {
+                let cents = product.list_price_cents;
+                let price = format!("€{}.{:02}", cents / 100, cents % 100);
+                assert!(body.contains(&price), "{path} is missing {price}");
+                assert!(body.contains(&format!(r#"value="{}""#, product.key)));
+            }
+            for profile in &PROFILES {
+                assert!(body.contains(&format!(r#"value="{}""#, profile.key)));
+                assert!(!body.contains(profile.email), "{path} leaked an email");
+                assert!(!body.contains(profile.address), "{path} leaked an address");
             }
         }
         if path == "/walkthrough" {
@@ -389,6 +403,113 @@ async fn roles_cannot_cross_payment_fulfillment_or_seller_boundaries() -> Result
         )
         .await?,
     );
+
+    demo.shutdown().await;
+    postgres.shutdown().await?;
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+async fn checkout(demo: &Demo, form: &str) -> Result<(StatusCode, String), Error> {
+    let response = demo
+        .router
+        .clone()
+        .oneshot(
+            Request::post("/checkout")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from(form.to_string()))?,
+        )
+        .await?;
+    let status = response.status();
+    let body = response.into_body().collect().await?.to_bytes();
+    Ok((status, String::from_utf8_lossy(&body).into_owned()))
+}
+
+#[tokio::test]
+async fn storefront_checkout_places_a_discounted_order_for_the_products_seller() -> Result<(), Error>
+{
+    let root = std::env::temp_dir().join(format!(
+        "skilj-shop-test-{}",
+        skilj_core::shared::try_generate_token_id()?
+    ));
+    let postgres = LocalPostgres::start(LocalConfig {
+        data_dir: root.join("postgres"),
+        database: "shop_test".into(),
+        cleanup: true,
+        port: None,
+    })
+    .await?;
+    let demo = Demo::start(postgres.database_url(), &root.join("keys.json")).await?;
+
+    // Dave buys two USB-C docks (seller-b, €89.00 each) with 10% off.
+    let (status, receipt) = checkout(&demo, "product=dock&profile=dave&quantity=2").await?;
+    assert_eq!(status, StatusCode::OK, "{receipt}");
+    let order_id = receipt
+        .split("<code>")
+        .nth(1)
+        .and_then(|rest| rest.split("</code>").next())
+        .expect("receipt shows the order ID")
+        .to_string();
+    assert!(order_id.starts_with("order-"), "{order_id}");
+    for private in ["dave@example.test", "Fixture Lane 21", "16020", "€160.20"] {
+        assert!(!receipt.contains(private), "the receipt leaked {private}");
+    }
+    assert!(receipt.contains("OTHER_SELLER_TOKEN"));
+    assert!(!receipt.contains("eyJ"), "the receipt leaked a JWT");
+
+    let variables = json!({"order": order_id});
+    let seller = graphql(
+        &demo.router,
+        Some(&demo.other_seller.token),
+        SELLER_QUERY,
+        variables.clone(),
+    )
+    .await?;
+    success(&seller);
+    assert_eq!(
+        seller["data"]["projection"],
+        json!({"orderId": order_id, "description": "USB-C docking station",
+        "quantity": 2, "address": "Fixture Lane 21, 3511 BC Utrecht"})
+    );
+    let finance = graphql(
+        &demo.router,
+        Some(&demo.finance.token),
+        FINANCE_QUERY,
+        variables.clone(),
+    )
+    .await?;
+    success(&finance);
+    assert_eq!(
+        finance["data"]["projection"],
+        json!({"orderId": order_id, "email": "dave@example.test",
+        "pricePaidCents": 16020, "currency": "EUR"})
+    );
+    // The other seller's scope still applies to browser orders.
+    denied(
+        &graphql(
+            &demo.router,
+            Some(&demo.seller.token),
+            SELLER_QUERY,
+            variables,
+        )
+        .await?,
+    );
+
+    // Each checkout is a new order.
+    let (status, second) = checkout(&demo, "product=dock&profile=dave&quantity=2").await?;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!second.contains(&order_id), "checkout reused {order_id}");
+
+    // The server only accepts catalog products, known profiles and 1 to 5 items.
+    for form in [
+        "product=laptop&profile=dave&quantity=1",
+        "product=dock&profile=mallory&quantity=1",
+        "product=dock&profile=dave&quantity=0",
+        "product=dock&profile=dave&quantity=6",
+    ] {
+        let (status, _) = checkout(&demo, form).await?;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{form}");
+    }
 
     demo.shutdown().await;
     postgres.shutdown().await?;

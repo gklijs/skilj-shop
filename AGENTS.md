@@ -7,7 +7,9 @@
 - `src/shop.rs` defines `PlaceOrder`, `OrderPlaced`, both order projections,
   and their access policies. `src/demo.rs` configures demo identities and
   grants, signs JWTs, and seeds purchases through `PlaceOrder`.
-- `src/storefront.rs` serves the public routes and assets from `storefront/`.
+- `src/storefront.rs` serves the public routes and assets from `storefront/`
+  and the demo checkout, which places orders as the demo operator using the
+  catalog and fictional profiles in `src/checkout.rs`.
   `queries/` contains seller, finance, and introspection examples.
 
 ## Domain Boundaries

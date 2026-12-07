@@ -8,3 +8,4 @@
 !.env.example
 /.aws/
 /.codex/
+/.idea/

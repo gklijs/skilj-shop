@@ -49,6 +49,7 @@ async fn run() -> Result<(), Error> {
     println!("export SELLER_TOKEN='{}'", demo.seller.token);
     println!("export OTHER_SELLER_TOKEN='{}'", demo.other_seller.token);
     println!("export FINANCE_TOKEN='{}'", demo.finance.token);
+    println!("export OPERATOR_TOKEN='{}'", demo.operator.token);
     println!("Demo tokens expire after 8 hours. Copy the new tokens after each restart.");
     let result = axum::serve(listener, demo.router.clone())
         .with_graceful_shutdown(shutdown_signal())
