@@ -20,10 +20,12 @@ description: Change Skilj Shop's seller fulfillment or finance projection fields
    and scope. If changing source fields, keep the capability-based
    redaction rules on `PlaceOrder` and `OrderPlaced` aligned.
    [Access model](../../../README.md#how-access-is-enforced)
-3. Update the relevant [GraphQL examples](../../../queries/) and
-   [walkthrough](../../../README.md#quickstart) if the visible fields
-   change. Cover allowed reads, denied cross-role fields or projections,
-   seller isolation in both directions, and role-filtered introspection
+3. Update the relevant [GraphQL examples](../../../queries/),
+   [walkthrough](../../../README.md#quickstart), and
+   [event storming board](../../../storefront/event-storming.html) if the
+   visible fields, command rules, or type names change. Cover allowed
+   reads, denied cross-role fields or projections, seller isolation in
+   both directions, and role-filtered introspection
    in [tests/access_control.rs](../../../tests/access_control.rs).
    The test `roles_cannot_cross_payment_fulfillment_or_seller_boundaries`
    covers all of them. Run it with embedded PostgreSQL.

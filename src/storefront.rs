@@ -25,6 +25,10 @@ pub(crate) fn router(checkout: Checkout) -> Router {
             get(|| async { Html(include_str!("../storefront/walkthrough.html")) }),
         )
         .route(
+            "/event-storming",
+            get(|| async { Html(include_str!("../storefront/event-storming.html")) }),
+        )
+        .route(
             "/assets/storefront.css",
             get(|| async {
                 (

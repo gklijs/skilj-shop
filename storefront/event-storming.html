@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="An event storming board of what happens when the Skilj Shop demo places an order, with a preview of an inventory context.">
+    <title>Order event storming — Skilj Shop</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/assets/storefront.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="wrap header-inner">
+            <div class="wordmark"><span class="brand-mark" aria-hidden="true"></span>Skilj Shop</div>
+            <nav class="nav-links" aria-label="Demo">
+                <a class="nav-link" href="/"><span aria-hidden="true">←</span> Back to catalog</a>
+                <a class="nav-link" href="/walkthrough">Seller &amp; finance walkthrough <span aria-hidden="true">→</span></a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="wrap storm">
+        <h1>What happens when you order</h1>
+        <p class="storm-lead">This event storming board follows one order from the checkout to the people who read it. Read each row from left to right. The names on the notes match the types in the demo’s code.</p>
+
+        <ul class="legend" role="list" aria-label="Legend">
+            <li><span class="swatch actor" aria-hidden="true"></span>Actor</li>
+            <li><span class="swatch system" aria-hidden="true"></span>External system</li>
+            <li><span class="swatch command" aria-hidden="true"></span>Command</li>
+            <li><span class="swatch rules" aria-hidden="true"></span>Consistency boundary and rules</li>
+            <li><span class="swatch event" aria-hidden="true"></span>Event</li>
+            <li><span class="swatch read-model" aria-hidden="true"></span>Read model</li>
+            <li><span class="swatch policy" aria-hidden="true"></span>Policy</li>
+            <li><span class="swatch hotspot" aria-hidden="true"></span>Hot spot</li>
+        </ul>
+
+        <section class="storm-section" aria-labelledby="today-title">
+            <h2 id="today-title">Today: place an order</h2>
+            <p>The shop has one command and one event. Two read models split the event’s fields, so each role sees only what its job needs.</p>
+
+            <ol class="board" role="list" aria-label="Place an order, step by step">
+                <li class="step">
+                    <div class="note actor"><span class="kind">Actor</span><strong>Customer</strong><p>Picks a product, a customer profile and a quantity.</p></div>
+                    <div class="note system"><span class="kind">External system</span><strong>Storefront checkout</strong><p>Adds the email, address, seller and the price after the discount, then submits as the demo operator.</p></div>
+                </li>
+                <li class="step">
+                    <div class="note command"><span class="kind">Command</span><strong>PlaceOrder</strong><p>Only the trusted operator may submit it. Sellers and finance are read-only.</p></div>
+                </li>
+                <li class="step">
+                    <div class="note rules">
+                        <span class="kind">Consistency boundary</span><strong>One order’s history</strong>
+                        <p>Locked by the <code>order</code> tag. The command is accepted only if:</p>
+                        <ul role="list">
+                            <li>it names an order and a seller</li>
+                            <li>price and quantity are positive</li>
+                            <li>the currency is EUR</li>
+                            <li>email, address and description are filled in</li>
+                            <li>the order ID is new</li>
+                        </ul>
+                        <p>Otherwise it is rejected as <code>invalid_order</code> and no event is stored.</p>
+                    </div>
+                </li>
+                <li class="step">
+                    <div class="note event"><span class="kind">Event</span><strong>OrderPlaced</strong><p>Tagged with the order and its owning seller. Contact and payment fields need the <code>finance</code> capability. Address, description and quantity need <code>fulfillment</code>.</p></div>
+                </li>
+                <li class="step readers">
+                    <div class="pair">
+                        <div class="note read-model"><span class="kind">Read model</span><strong>FulfillmentOrder</strong><p>Description, quantity and shipping address. Needs <code>fulfillment</code>, limited to the seller’s own orders.</p></div>
+                        <div class="note actor"><span class="kind">Actor</span><strong>Seller</strong><p>Packs and ships the order.</p></div>
+                    </div>
+                    <div class="pair">
+                        <div class="note read-model"><span class="kind">Read model</span><strong>FinanceOrder</strong><p>Customer email, price paid and currency. Needs <code>finance</code>, across all sellers.</p></div>
+                        <div class="note actor"><span class="kind">Actor</span><strong>Finance</strong><p>Reconciles the payment.</p></div>
+                    </div>
+                </li>
+            </ol>
+        </section>
+
+        <section class="storm-section preview" aria-labelledby="preview-title">
+            <h2 id="preview-title">Next: track inventory <span class="badge">Preview, not built</span></h2>
+            <p>A possible next session at the board. An <code>inventory</code> context keeps stock per product and reacts to orders from the shop. Nothing on these notes exists in the demo yet.</p>
+
+            <h3>Receive stock</h3>
+            <ol class="board" role="list" aria-label="Receive stock, step by step">
+                <li class="step">
+                    <div class="note actor"><span class="kind">Actor</span><strong>Warehouse</strong><p>A new role with a new <code>inventory</code> capability.</p></div>
+                </li>
+                <li class="step">
+                    <div class="note command"><span class="kind">Command</span><strong>ReceiveStock</strong><p>A product and the number of units that arrived.</p></div>
+                </li>
+                <li class="step">
+                    <div class="note rules">
+                        <span class="kind">Consistency boundary</span><strong>One product’s stock</strong>
+                        <p>Locked by a <code>product</code> tag. Accepted only if:</p>
+                        <ul role="list">
+                            <li>the product is in the catalog</li>
+                            <li>the quantity is positive</li>
+                        </ul>
+                    </div>
+                </li>
+                <li class="step">
+                    <div class="note event"><span class="kind">Event</span><strong>StockReceived</strong><p>Tagged with the product.</p></div>
+                </li>
+                <li class="step readers">
+                    <div class="pair">
+                        <div class="note read-model"><span class="kind">Read model</span><strong>StockLevel</strong><p>Units on hand, reserved and available per product.</p></div>
+                        <div class="note actor"><span class="kind">Actor</span><strong>Warehouse</strong><p>Decides when to restock.</p></div>
+                    </div>
+                </li>
+            </ol>
+
+            <h3>Reserve stock for an order</h3>
+            <ol class="board" role="list" aria-label="Reserve stock for an order, step by step">
+                <li class="step">
+                    <div class="note event"><span class="kind">Event from the shop</span><strong>OrderPlaced</strong><p>The event from the board above, unchanged.</p></div>
+                </li>
+                <li class="step">
+                    <div class="note policy"><span class="kind">Policy</span><strong>Whenever an order is placed, reserve its stock</strong><p>A skilj cross-context route from the shop to inventory. It reacts once per event and submits one command.</p></div>
+                </li>
+                <li class="step">
+                    <div class="note command"><span class="kind">Command</span><strong>ReserveStock</strong><p>The product and quantity from the order.</p></div>
+                </li>
+                <li class="step">
+                    <div class="note rules">
+                        <span class="kind">Consistency boundary</span><strong>One product’s stock</strong>
+                        <p>Accepted only if enough units are available. Otherwise the command is rejected.</p>
+                    </div>
+                </li>
+                <li class="step">
+                    <div class="note event"><span class="kind">Event</span><strong>StockReserved</strong><p>Lowers the available units in <strong>StockLevel</strong>.</p></div>
+                </li>
+            </ol>
+
+            <h3>Open questions</h3>
+            <ul class="hotspots" role="list">
+                <li class="note hotspot"><span class="kind">Hot spot</span><p><strong>OrderPlaced</strong> carries a product description, not a product key. Inventory needs the key on the order.</p></li>
+                <li class="note hotspot"><span class="kind">Hot spot</span><p>Reserve after the order, or check before it? Adding the <code>product</code> tag to the consistency boundary of <strong>PlaceOrder</strong> rejects orders when stock is short, but every order for a product then waits on the same lock.</p></li>
+                <li class="note hotspot"><span class="kind">Hot spot</span><p>What happens to an order whose reservation is rejected? Backorder, cancel or refund would each be a new shop event.</p></li>
+                <li class="note hotspot"><span class="kind">Hot spot</span><p>Who may see stock levels? Sellers could read their own products, the same way they read only their own orders.</p></li>
+                <li class="note hotspot"><span class="kind">Hot spot</span><p>Showing availability on the storefront would make the public catalog depend on orders. Today the catalog stays independent of them.</p></li>
+            </ul>
+        </section>
+    </main>
+</body>
+</html>

@@ -7,11 +7,15 @@ use axum::{
 use chrono::Utc;
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
-use skilj::local::{LocalConfig, LocalPostgres};
+use skilj::{
+    local::{LocalConfig, LocalPostgres},
+    CommandType, EventType, Projection,
+};
 use skilj_core::{access_control::AccessLevel, db};
 use skilj_shop::{
     checkout::{PRODUCTS, PROFILES},
     demo::{graphql, sample_orders, Demo, FINANCE_QUERY, PLACE_ORDER, SELLER_QUERY},
+    shop::{FinanceOrder, FulfillmentOrder, OrderPlaced, PlaceOrder, FINANCE, FULFILLMENT},
     Error,
 };
 use tower::ServiceExt;
@@ -38,6 +42,7 @@ async fn assert_storefront_serves_catalog_without_private_data(demo: &Demo) -> R
     for (path, content_type) in [
         ("/", "text/html; charset=utf-8"),
         ("/walkthrough", "text/html; charset=utf-8"),
+        ("/event-storming", "text/html; charset=utf-8"),
         ("/assets/storefront.css", "text/css; charset=utf-8"),
         ("/assets/keyboard.webp", "image/webp"),
         ("/assets/dock.webp", "image/webp"),
@@ -66,6 +71,7 @@ async fn assert_storefront_serves_catalog_without_private_data(demo: &Demo) -> R
                 "€89.00",
                 "€34.00",
                 r#"href="/walkthrough""#,
+                r#"href="/event-storming""#,
                 r#"href="/assets/storefront.css""#,
                 r#"src="/assets/keyboard.webp""#,
                 r#"src="/assets/dock.webp""#,
@@ -91,6 +97,26 @@ async fn assert_storefront_serves_catalog_without_private_data(demo: &Demo) -> R
             assert!(body.contains(
                 r#"href="https://github.com/gklijs/skilj-shop/blob/main/README.md#set-the-demo-tokens""#
             ));
+            assert!(body.contains(r#"href="/event-storming""#));
+        }
+        if path == "/event-storming" {
+            // The board names the same types and capabilities as the code.
+            for name in [
+                PlaceOrder::NAME,
+                OrderPlaced::NAME,
+                FulfillmentOrder::NAME,
+                FinanceOrder::NAME,
+            ] {
+                assert!(
+                    body.contains(&format!("<strong>{name}</strong>")),
+                    "{path} is missing a note for {name}"
+                );
+            }
+            for capability in [FULFILLMENT, FINANCE] {
+                let code = format!("<code>{capability}</code>");
+                assert!(body.contains(&code), "{path} is missing {code}");
+            }
+            assert!(body.contains("Preview, not built"));
         }
 
         for identity in [

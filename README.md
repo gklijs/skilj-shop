@@ -49,7 +49,10 @@ cargo run --locked
 When the server prints `Storefront is ready`, open
 [http://127.0.0.1:8080/](http://127.0.0.1:8080/) in your browser. The
 storefront shows the fictional catalog and links to the seller and
-finance walkthrough. The same server hosts GraphQL at
+finance walkthrough and to an event storming board at `/event-storming`.
+The board follows an order from checkout to the seller and finance read
+models, and previews a possible inventory context that is not built.
+The same server hosts GraphQL at
 `http://127.0.0.1:8080/graphql`. Set `PORT` before startup to use another
 port and open the storefront URL printed by the server.
 
@@ -386,7 +389,7 @@ seeded purchases under their authorized roles after an app restart.
 | [src/main.rs](src/main.rs) and [src/lib.rs](src/lib.rs) | Server entry point and shop registration |
 | [src/demo.rs](src/demo.rs) | Demo identities, JWTs, and seeded purchases |
 | [src/shop.rs](src/shop.rs) | Order domain, projections, and access policies |
-| [src/storefront.rs](src/storefront.rs) and [storefront/](storefront/) | Public routes, checkout receipt, HTML, CSS, and product images |
+| [src/storefront.rs](src/storefront.rs) and [storefront/](storefront/) | Public routes, checkout receipt, event storming board, HTML, CSS, and product images |
 | [src/checkout.rs](src/checkout.rs) | Checkout catalog, fictional customer profiles, and discounts |
 | [queries/](queries/) | Seller, finance, and schema introspection operations |
 | [scripts/gql.sh](scripts/gql.sh) | Sends a checked-in query with a demo token |
