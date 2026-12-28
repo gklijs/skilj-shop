@@ -447,3 +447,8 @@ registration behavior, and access-control contracts. Update the provenance
 and license notice if the bundled source changes. Check skill discovery in
 fresh Codex and Claude Code sessions and rerun the catalog and role checks
 described in the skills.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The bundled projections skill keeps its own
+MIT notice in [`.agents/skills/skilj-shop-projections/LICENSE-MIT`](.agents/skills/skilj-shop-projections/LICENSE-MIT).

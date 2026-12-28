@@ -5,6 +5,7 @@ edition = "2021"
 rust-version = "1.95"
 publish = false
 description = "A GraphQL talk demo: a reseller and finance see different views of the same order."
+license = "MIT"
 
 [dependencies]
 skilj = { version = "=0.4.0", features = ["local"] }
