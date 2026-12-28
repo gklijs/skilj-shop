@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # The access control tests start skilj's embedded PostgreSQL, whose
+    # binaries link against libxml2.so.2, which ubuntu-26.04 (now
+    # ubuntu-latest) no longer ships.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+        env:
+          # The embedded PostgreSQL release is found through GitHub's API.
+          GITHUB_TOKEN: ${{ github.token }}
